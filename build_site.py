@@ -21,7 +21,7 @@ import pandas as pd
 
 import forecast as fc
 from about import about_html
-from common import THRESH_ALERT, THRESH_PROPERTY
+from common import THRESH_ALERT, THRESH_PROPERTY, load_daily
 
 ROOT = Path(__file__).parent
 SITE = ROOT / "site"
@@ -325,15 +325,20 @@ footer{color:var(--ink2);font-size:.85rem;margin-top:24px}
 @media (max-width:560px){
  .chart.wide{display:none}.chart.narrow{display:block}
  .hero{font-size:2.8rem}
- .tablewrap{overflow:visible}
- table,tbody,tr,th,td{display:block}
- thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
- tr{border-bottom:1px solid var(--grid);padding:10px 0}
- th[scope=row]{border:0;padding:0 0 4px;font-size:1rem}
- td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:12px;white-space:normal}
- td::before{content:attr(data-label);color:var(--ink2)}
- caption{display:block}
- td[data-label=Outlook]::before{content:none}
+ .cardwrap{overflow:visible}
+ table.cards,.cards tbody,.cards tr,.cards th,.cards td{display:block}
+ .cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .cards tr{border-bottom:1px solid var(--grid);padding:10px 0}
+ .cards th[scope=row]{border:0;padding:0 0 4px;font-size:1rem}
+ .cards td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:12px;white-space:normal}
+ .cards td::before{content:attr(data-label);color:var(--ink2)}
+ .cards caption{display:block}
+ .cards td[data-label=Outlook]::before{content:none}
+ .plain th,.plain td{padding:6px 6px}
+ table.plain td.num{white-space:normal}
+ table.monthly td.num{white-space:nowrap}
+ table.monthly td.barcell{min-width:70px;width:auto}
+ table.plain thead th{font-size:.78rem}
 }
 @media print{.tip,.hit{display:none}}
 .nav{display:flex;gap:4px;margin:0 0 6px;font-size:.92rem}
@@ -353,11 +358,18 @@ details.card>summary h2{margin:0}
 details.card[open]>summary{margin-bottom:10px}
 details.inner>summary{cursor:pointer;color:var(--link);margin:8px 0}
 .box{background:var(--plane);border:1px solid var(--border);border-radius:10px;padding:4px 16px 8px;margin:16px 0}
-table.plain td.num{white-space:nowrap}
+@media (min-width:561px){table.plain td.num{white-space:nowrap}}
+table.plain th[scope=row]{white-space:normal;min-width:8em}
 .acc-line{fill:none;stroke-width:2;stroke-linejoin:round}.acc-line.fc{stroke:var(--fc)}.acc-line.s3{stroke:var(--s3)}
 .acc-line.base{stroke:var(--ink2)}.acc-line.dash{stroke-dasharray:6 4}
 .acc-dot{stroke:var(--surface);stroke-width:2}.acc-dot.fc{fill:var(--fc)}.acc-dot.s3{fill:var(--s3)}.acc-dot.base{fill:var(--ink2)}
 .end-label{fill:var(--ink);font-size:12px}
+.monthly td,.monthly th{padding:5px 10px}.monthly caption{font-weight:400;color:var(--ink2);font-size:.85rem}
+.barcell{width:45%;min-width:140px;vertical-align:middle}
+.mbar{position:relative;display:block;height:12px}
+.mbar span{position:absolute;left:0;top:0;bottom:0;background:var(--obs);border-radius:0 4px 4px 0;max-width:100%}
+.mbar i{position:absolute;top:-4px;bottom:-4px;border-left:1.5px dashed var(--ink2)}
+@media (forced-colors:active){.mbar span{background:CanvasText}}
 .k-s3{border-color:var(--s3)}.k-ink{border-color:var(--ink)}.k-water{border-color:var(--water)}
 .k-thin{width:18px;height:0;border-top:1px solid var(--ink2);opacity:.6}
 .mk-key{font-size:.9rem;color:var(--ink)}
@@ -429,6 +441,41 @@ def nav(active):
     items = "".join(f'<a href="{href}"{' aria-current="page"' if key == active else ""}>{label}</a>'
                     for key, href, label in links)
     return f'<nav class="nav" aria-label="Site">{items}</nav>'
+
+
+SEASON_NOTE_UNTIL = pd.Timestamp("2027-05-31")   # link to the dated December 2026 explainer until then
+
+
+def season_line(f):
+    """How today's level compares with the same dates (+-7 days) in every earlier year of record."""
+    try:
+        D = load_daily()
+        today = pd.Timestamp(f["today"])
+        cur = float(f["hourly"][today - timedelta(days=1):].min())
+        vals = []
+        for k in range(1, 40):
+            t = today - pd.DateOffset(years=k)
+            v = D["lmin"][t - timedelta(days=7):t + timedelta(days=7)].mean()
+            if not np.isnan(v):
+                vals.append(v)
+        n = len(vals)
+        if n < 8 or np.isnan(cur):
+            return ""
+        lower = sum(v < cur for v in vals)
+        if lower == 0:
+            txt = f"That is low for the time of year: lower than at this point in any of the last {n} years."
+        elif lower <= 0.2 * n:
+            txt = f"That is low for the time of year: lower than at this point in {n - lower} of the last {n} years."
+        elif lower >= 0.8 * n:
+            txt = f"That is high for the time of year: higher than at this point in {lower} of the last {n} years."
+        else:
+            txt = "That is about normal for the time of year."
+        link = (' <a href="about.html#season">Why it was so low in December 2026</a>.'
+                if lower <= 0.2 * n and today <= SEASON_NOTE_UNTIL else "")
+        return f'<p class="small">{e(txt)}{link}</p>'
+    except Exception as ex:  # noqa: BLE001
+        print("season line skipped:", ex)
+        return ""
 
 
 def page(f):
@@ -507,6 +554,7 @@ Environment Agency service. For official flood warnings use
 </div>
 <p class="muted small">Steventon gauge, {e(latest_t.strftime("%H:%M, %a %-d %b"))}. Normal range 0.52–1.02 m.
 Flooding of low-lying land is possible above 1.02 m, property flooding above 1.32 m. Record: 1.67 m (24 Nov 2024).</p>
+{season_line(f)}
 </section>
 
 <section class="card" aria-labelledby="fc-h">
@@ -541,8 +589,8 @@ above 1.32 m: <strong>{pct(p_prop)}</strong>.</p>
 </figure>
 <div class="tip" id="tip" hidden></div>
 
-<div class="tablewrap" role="region" aria-labelledby="tbl-cap" tabindex="0">
-<table role="table">
+<div class="tablewrap cardwrap" role="region" aria-labelledby="tbl-cap" tabindex="0">
+<table class="cards" role="table">
 <caption id="tbl-cap">Daily peak level forecast</caption>
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Day</th>
 <th scope="col" role="columnheader">Peak</th><th scope="col" role="columnheader">Likely range</th>

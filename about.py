@@ -56,6 +56,65 @@ def accuracy_svg(rc, cls="wide"):
     return "\n".join(s)
 
 
+def season_section(sc):
+    """Dated explainer: why the brook was so low in early December 2026 (from season.py)."""
+    if not sc:
+        return ""
+    w3, w6, w12 = sc["windows"]["3mo"], sc["windows"]["6mo"], sc["windows"]["12mo"]
+    lv, gw = sc["level"], sc["groundwater"]
+    top = max(200, max(m["pct_normal"] for m in sc["monthly"]))
+    rows = "".join(
+        f'<tr><th scope="row">{e(m["month"])}</th><td class="num">{m["rain_mm"]:.0f} mm</td>'
+        f'<td class="num">{m["pct_normal"]}%</td>'
+        f'<td class="barcell" aria-hidden="true"><span class="mbar"><span style="width:{100 * m["pct_normal"] / top:.1f}%"></span>'
+        f'<i style="left:{100 * 100 / top:.1f}%"></i></span></td></tr>'
+        for m in sc["monthly"])
+    nl = lv["next_lowest"]
+    asof = pd_date(sc["as_of"])
+    return f"""<details class="card prose" id="season">
+<summary><h2>Why the brook was so low in {asof}</h2></summary>
+<p>In the first ten days of December 2026 the brook's daily low averaged {lv["m"]:.2f} m. That was the lowest for the
+time of year in the {lv["years"]} years of records. The next lowest were {nl[0]["year"]} ({nl[0]["m"]:.2f} m) and
+{nl[1]["year"]} ({nl[1]["m"]:.2f} m), and the average is {lv["average_m"]:.2f} m. Groundwater in the Betterton
+borehole was the {ordinal(gw["rank_lowest"])} lowest for the date.</p>
+<h3>Autumn was not especially dry</h3>
+<p>September to November brought {w3["gauge_mm"]} mm at the local rain gauges, {w3["gauge_pct_avg"]}% of their average
+since 2008. The ERA5 estimate for the catchment, which goes back further, puts it at {w3["era5_pct_normal"]}% of the
+1991–2020 normal. October was wet.</p>
+<h3>The dry spell was spring and summer</h3>
+<div class="tablewrap"><table class="plain monthly">
+<caption>Rain each month over the catchment, compared with the 1991–2020 normal</caption>
+<thead><tr><th scope="col">Month</th><th scope="col">Rain</th><th scope="col">Normal = 100%</th>
+<th scope="col"><span class="sr-only">Bar</span></th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+<p class="muted small">ERA5 reanalysis for the catchment, from Open-Meteo. The dashed line marks a normal month.</p>
+<p>The winter of 2025–26 was wet, so the chalk started 2026 well filled. Then April had a quarter of its normal rain
+and July almost none. Over June to November the local gauges caught {w6["gauge_mm"]} mm, {w6["gauge_pct_avg"]}% of
+average, the {ordinal(w6["gauge_rank_driest"])} driest of {w6["gauge_years"]} years. Plants and evaporation use
+far more water in summer. Rain minus that potential evaporation came to {w6["effective_mm"]} mm, against a normal
+{w6["effective_normal_mm"]} mm: the {ordinal(w6["effective_rank_driest"])} driest since 1981.</p>
+<h3>Why a normal autumn has not lifted it</h3>
+<p>After a dry summer the soil is short of water. Autumn rain goes first into wetting the soil back up, and plants
+use some of it. Only once the soil is wet through does water drain down into the chalk. Hydrologists call that
+recharge. The chalk then feeds the springs over the following weeks and months. So the brook follows the recharge,
+not the autumn rain directly. This year the soil started very dry, so recharge started late. Most of October's rain
+went into the soil, not the chalk.</p>
+<p>The brook should start to rise as recharge gets going, but from an unusually low starting point.</p>
+<p class="muted small">Figures to {asof}, from <code>season.py</code> in the repository.</p>
+</details>
+"""
+
+
+def ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def pd_date(iso):
+    from datetime import date
+    d = date.fromisoformat(iso)
+    return d.strftime("%B %Y") if d.day > 25 else f"early {d.strftime('%B %Y')}" if d.day <= 10 else d.strftime("%B %Y")
+
+
 def about_html(css, nav, footer, n_rain=82):
     cat = _j("catchment.json")
     an = _j("analysis.json")
@@ -114,7 +173,8 @@ miles). That land runs from the top of the Downs above Ginge and the Hendreds, a
 Steventon, at 63 m.</li>
 <li><strong>What sets the level.</strong> More than half of that land is chalk downland. Rain soaks into chalk rather
 than running off. It comes out weeks or months later through springs at the foot of the Downs. So the brook mostly
-follows how full the chalk is. That is why it creeps up through a wet winter and falls slowly through spring.</li>
+follows how full the chalk is. That is why it creeps up through a wet winter and falls slowly through spring.
+(<a href="#season">Why it was so low in December 2026</a>.)</li>
 <li><strong>Storms on top.</strong> A heavy burst of rain adds a quick rise, which peaks about
 {an.get("lag_centroid_to_peak_h_median", 9):.0f} hours after the middle of the storm. The same storm lifts the brook
 about twice as much when the chalk is full as when it is low.</li>
@@ -176,6 +236,7 @@ field drains and ditches carry rain off quickly. The model does not use soil map
 holds from the records: about {op.get("X1", 130):.0f} mm in the soil store.</p>
 </details>
 
+{season_section(_j("season_context.json"))}
 <details class="card prose" id="storms">
 <summary><h2>Why the same rain lifts the brook more when it is already high</h2></summary>
 <p>At Steventon, each 10 mm of rain lifts the brook:</p>
@@ -364,6 +425,11 @@ from ECMWF, NOAA and Copernicus ERA5.</li>
 </main>
 {footer}
 </div>
+<script>
+function openHash(){{const d=document.getElementById(location.hash.slice(1));
+if(d&&d.tagName==='DETAILS'){{d.open=true;d.scrollIntoView();}}}}
+window.addEventListener('hashchange',openHash);openHash();
+</script>
 </body>
 </html>
 """

@@ -96,6 +96,7 @@ After the first run, `forecast.py` on its own tops up the gauge data and issues 
 ./venv/bin/python -m http.server 8765 --directory site
 ./venv/bin/python neighbours.py               # Blewbury / Letcombe flow check (~4 min first time)
 ./venv/bin/python make_map.py                 # redraw assets/catchment_map.svg (needs catchment.py's DEM)
+./venv/bin/python season.py 2026-12-10        # this season's rain/groundwater vs other years -> results/season_context.json
 ```
 
 ## Website and automation

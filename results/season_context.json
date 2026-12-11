@@ -1,0 +1,128 @@
+{
+ "as_of": "2026-12-10",
+ "last_complete_month": "2026-11",
+ "monthly": [
+  {
+   "month": "Dec 2025",
+   "rain_mm": 90.0,
+   "pct_normal": 148
+  },
+  {
+   "month": "Jan 2026",
+   "rain_mm": 125.0,
+   "pct_normal": 220
+  },
+  {
+   "month": "Feb 2026",
+   "rain_mm": 84.0,
+   "pct_normal": 185
+  },
+  {
+   "month": "Mar 2026",
+   "rain_mm": 31.0,
+   "pct_normal": 67
+  },
+  {
+   "month": "Apr 2026",
+   "rain_mm": 13.0,
+   "pct_normal": 24
+  },
+  {
+   "month": "May 2026",
+   "rain_mm": 36.0,
+   "pct_normal": 61
+  },
+  {
+   "month": "Jun 2026",
+   "rain_mm": 75.0,
+   "pct_normal": 141
+  },
+  {
+   "month": "Jul 2026",
+   "rain_mm": 2.0,
+   "pct_normal": 4
+  },
+  {
+   "month": "Aug 2026",
+   "rain_mm": 43.0,
+   "pct_normal": 69
+  },
+  {
+   "month": "Sep 2026",
+   "rain_mm": 32.0,
+   "pct_normal": 62
+  },
+  {
+   "month": "Oct 2026",
+   "rain_mm": 96.0,
+   "pct_normal": 147
+  },
+  {
+   "month": "Nov 2026",
+   "rain_mm": 60.0,
+   "pct_normal": 91
+  }
+ ],
+ "windows": {
+  "3mo": {
+   "era5_mm": 189,
+   "era5_pct_normal": 103,
+   "era5_rank_driest": 26,
+   "era5_years": 46,
+   "gauge_mm": 184,
+   "gauge_pct_avg": 89,
+   "gauge_rank_driest": 7,
+   "gauge_years": 19,
+   "effective_mm": 54,
+   "effective_normal_mm": 63,
+   "effective_rank_driest": 23
+  },
+  "6mo": {
+   "era5_mm": 309,
+   "era5_pct_normal": 87,
+   "era5_rank_driest": 18,
+   "era5_years": 46,
+   "gauge_mm": 263,
+   "gauge_pct_avg": 73,
+   "gauge_rank_driest": 3,
+   "gauge_years": 19,
+   "effective_mm": -240,
+   "effective_normal_mm": -61,
+   "effective_rank_driest": 4
+  },
+  "12mo": {
+   "era5_mm": 687,
+   "era5_pct_normal": 102,
+   "era5_rank_driest": 30,
+   "era5_years": 46,
+   "gauge_mm": 611,
+   "gauge_pct_avg": 89,
+   "gauge_rank_driest": 8,
+   "gauge_years": 19,
+   "effective_mm": -160,
+   "effective_normal_mm": 5,
+   "effective_rank_driest": 7
+  }
+ },
+ "level": {
+  "m": 0.454,
+  "rank_lowest": 1,
+  "years": 20,
+  "next_lowest": [
+   {
+    "year": 2017,
+    "m": 0.462
+   },
+   {
+    "year": 2021,
+    "m": 0.485
+   }
+  ],
+  "average_m": 0.63
+ },
+ "groundwater": {
+  "maod": 100.85,
+  "rank_lowest": 3,
+  "years": 20
+ }
+}
