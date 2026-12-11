@@ -1,0 +1,23 @@
+{
+  "area_km2": 31.5,
+  "outlet_bng": [
+    446810.0,
+    191790.0
+  ],
+  "elev_min_m": 62.6,
+  "elev_max_m": 238.6,
+  "elev_median_m": 122.6,
+  "frac_above_120m": 0.56,
+  "north_extent": 191840.0,
+  "south_extent": 183740.0,
+  "west_extent": 439400.0,
+  "east_extent": 448640.0,
+  "West Ilsley_inside": false,
+  "West Ilsley_elev_m": 143.3,
+  "Abingdon_inside": false,
+  "Abingdon_elev_m": 50.2,
+  "Betterton BH_inside": true,
+  "Betterton BH_elev_m": 118.1,
+  "Knollend Down BH_inside": false,
+  "Knollend Down BH_elev_m": 145.2
+}

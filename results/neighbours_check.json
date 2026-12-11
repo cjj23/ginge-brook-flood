@@ -1,0 +1,100 @@
+{
+ "blewbury": {
+  "name": "Mill Brook at Blewbury",
+  "table": [
+   {
+    "band": "low (<103 m)",
+    "storms": 106,
+    "base_flow_l_s": 54.38,
+    "level_rise_cm_per_10mm": 1.23,
+    "peak_flow_rise_l_s_per_10mm": 18.79,
+    "quickflow_pct_of_rain": 6.09
+   },
+   {
+    "band": "mid",
+    "storms": 220,
+    "base_flow_l_s": 103.0,
+    "level_rise_cm_per_10mm": 0.96,
+    "peak_flow_rise_l_s_per_10mm": 19.38,
+    "quickflow_pct_of_rain": 5.55
+   },
+   {
+    "band": "high (>105.5 m)",
+    "storms": 115,
+    "base_flow_l_s": 187.5,
+    "level_rise_cm_per_10mm": 1.11,
+    "peak_flow_rise_l_s_per_10mm": 32.88,
+    "quickflow_pct_of_rain": 13.74
+   }
+  ],
+  "ratio_high_vs_low": {
+   "level_rise": 0.9,
+   "peak_flow_rise": 1.75,
+   "quickflow_share": 2.26
+  },
+  "level_cm_added_per_l_s": {
+   "low_flows": 0.072,
+   "high_flows": 0.035
+  }
+ },
+ "letcombe": {
+  "name": "Letcombe Brook at Letcombe Bassett",
+  "table": [
+   {
+    "band": "low (<103 m)",
+    "storms": 112,
+    "base_flow_l_s": 44.22,
+    "level_rise_cm_per_10mm": 0.52,
+    "peak_flow_rise_l_s_per_10mm": 6.36,
+    "quickflow_pct_of_rain": 0.71
+   },
+   {
+    "band": "mid",
+    "storms": 246,
+    "base_flow_l_s": 84.06,
+    "level_rise_cm_per_10mm": 0.37,
+    "peak_flow_rise_l_s_per_10mm": 7.02,
+    "quickflow_pct_of_rain": 0.61
+   },
+   {
+    "band": "high (>105.5 m)",
+    "storms": 164,
+    "base_flow_l_s": 258.25,
+    "level_rise_cm_per_10mm": 0.42,
+    "peak_flow_rise_l_s_per_10mm": 13.62,
+    "quickflow_pct_of_rain": 2.98
+   }
+  ],
+  "ratio_high_vs_low": {
+   "level_rise": 0.81,
+   "peak_flow_rise": 2.14,
+   "quickflow_share": 4.2
+  },
+  "level_cm_added_per_l_s": {
+   "low_flows": 0.082,
+   "high_flows": 0.026
+  }
+ },
+ "steventon": {
+  "table": [
+   {
+    "band": "low (<103 m)",
+    "n": 127.0,
+    "cm_per_10mm": 4.7
+   },
+   {
+    "band": "mid",
+    "n": 252.0,
+    "cm_per_10mm": 5.05
+   },
+   {
+    "band": "high (>105.5 m)",
+    "n": 165.0,
+    "cm_per_10mm": 9.66
+   }
+  ],
+  "ratio_high_vs_low": {
+   "level_rise": 2.06
+  }
+ }
+}

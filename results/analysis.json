@@ -1,0 +1,111 @@
+{
+  "xcorr_peak_lag_h": {
+    "rain_wi": 3,
+    "rain_ab": 3,
+    "rain": 3
+  },
+  "xcorr_peak": {
+    "rain_wi": 0.31,
+    "rain_ab": 0.302,
+    "rain": 0.342
+  },
+  "n_events_8mm": 544,
+  "lag_centroid_to_peak_h_median": 9.0,
+  "lag_centroid_to_peak_h_iqr": [
+    6.5,
+    15.5
+  ],
+  "rise_cm_per_10mm_by_base": {
+    "base<0.6m": 4.4,
+    "0.6-0.8m": 6.0,
+    "base>0.8m": 11.2
+  },
+  "corr_dailymin_vs_gw": 0.863,
+  "corr_dailymax_vs_gw": 0.817,
+  "antecedent_windows": [
+    {
+      "window_days": 1,
+      "r_rain_vs_max": 0.242,
+      "r_rain_vs_min": 0.06,
+      "r_effrain_vs_max": 0.289,
+      "r_effrain_vs_min": 0.119
+    },
+    {
+      "window_days": 2,
+      "r_rain_vs_max": 0.298,
+      "r_rain_vs_min": 0.113,
+      "r_effrain_vs_max": 0.349,
+      "r_effrain_vs_min": 0.181
+    },
+    {
+      "window_days": 3,
+      "r_rain_vs_max": 0.3,
+      "r_rain_vs_min": 0.14,
+      "r_effrain_vs_max": 0.356,
+      "r_effrain_vs_min": 0.212
+    },
+    {
+      "window_days": 7,
+      "r_rain_vs_max": 0.315,
+      "r_rain_vs_min": 0.212,
+      "r_effrain_vs_max": 0.378,
+      "r_effrain_vs_min": 0.291
+    },
+    {
+      "window_days": 14,
+      "r_rain_vs_max": 0.363,
+      "r_rain_vs_min": 0.296,
+      "r_effrain_vs_max": 0.424,
+      "r_effrain_vs_min": 0.371
+    },
+    {
+      "window_days": 30,
+      "r_rain_vs_max": 0.438,
+      "r_rain_vs_min": 0.404,
+      "r_effrain_vs_max": 0.494,
+      "r_effrain_vs_min": 0.471
+    },
+    {
+      "window_days": 60,
+      "r_rain_vs_max": 0.553,
+      "r_rain_vs_min": 0.536,
+      "r_effrain_vs_max": 0.591,
+      "r_effrain_vs_min": 0.589
+    },
+    {
+      "window_days": 90,
+      "r_rain_vs_max": 0.658,
+      "r_rain_vs_min": 0.654,
+      "r_effrain_vs_max": 0.669,
+      "r_effrain_vs_min": 0.683
+    },
+    {
+      "window_days": 120,
+      "r_rain_vs_max": 0.726,
+      "r_rain_vs_min": 0.734,
+      "r_effrain_vs_max": 0.711,
+      "r_effrain_vs_min": 0.739
+    },
+    {
+      "window_days": 180,
+      "r_rain_vs_max": 0.771,
+      "r_rain_vs_min": 0.796,
+      "r_effrain_vs_max": 0.698,
+      "r_effrain_vs_min": 0.745
+    },
+    {
+      "window_days": 270,
+      "r_rain_vs_max": 0.697,
+      "r_rain_vs_min": 0.729,
+      "r_effrain_vs_max": 0.549,
+      "r_effrain_vs_min": 0.598
+    },
+    {
+      "window_days": 365,
+      "r_rain_vs_max": 0.564,
+      "r_rain_vs_min": 0.581,
+      "r_effrain_vs_max": 0.516,
+      "r_effrain_vs_min": 0.534
+    }
+  ]
+}
