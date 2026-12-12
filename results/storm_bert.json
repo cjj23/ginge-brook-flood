@@ -1,0 +1,76 @@
+{
+ "peak_date": "2024-11-24",
+ "observed_m": 1.671,
+ "model": "gr6j_peak_weighted",
+ "n_archived_forecasts": 984,
+ "share_big_forecasts_with_175pct_rain": 0.051,
+ "n_big_forecasts": 177,
+ "rows": [
+  {
+   "issued": "2024-11-19",
+   "days_before": 5,
+   "rain_forecast_to_peak_mm": 34.2,
+   "rain_fell_to_peak_mm": 60.0,
+   "forecast_m": 1.245,
+   "with_actual_rain_m": 1.658,
+   "correlated": {
+    "median_m": 1.159,
+    "high_case_m": 1.437,
+    "p_above_alert": 0.842,
+    "p_above_property": 0.24,
+    "p_record": 0.05
+   },
+   "independent": {
+    "median_m": 0.969,
+    "high_case_m": 1.201,
+    "p_above_alert": 0.393,
+    "p_above_property": 0.044,
+    "p_record": 0.03
+   }
+  },
+  {
+   "issued": "2024-11-21",
+   "days_before": 3,
+   "rain_forecast_to_peak_mm": 33.2,
+   "rain_fell_to_peak_mm": 59.9,
+   "forecast_m": 1.31,
+   "with_actual_rain_m": 1.738,
+   "correlated": {
+    "median_m": 1.216,
+    "high_case_m": 1.48,
+    "p_above_alert": 0.901,
+    "p_above_property": 0.283,
+    "p_record": 0.05
+   },
+   "independent": {
+    "median_m": 1.088,
+    "high_case_m": 1.31,
+    "p_above_alert": 0.684,
+    "p_above_property": 0.088,
+    "p_record": 0.0
+   }
+  },
+  {
+   "issued": "2024-11-23",
+   "days_before": 1,
+   "rain_forecast_to_peak_mm": 21.8,
+   "rain_fell_to_peak_mm": 39.9,
+   "forecast_m": 1.463,
+   "with_actual_rain_m": 1.764,
+   "correlated": {
+    "median_m": 1.384,
+    "high_case_m": 1.563,
+    "p_above_alert": 1.0,
+    "p_above_property": 0.726,
+    "p_record": 0.027
+   },
+   "independent": {
+    "median_m": 1.306,
+    "high_case_m": 1.468,
+    "p_above_alert": 1.0,
+    "p_above_property": 0.451,
+    "p_record": 0.025
+   }
+  }
+ ]
+}

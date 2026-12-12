@@ -6,6 +6,8 @@ import html
 import json
 from pathlib import Path
 
+from diagram import CSS as DIAGRAM_CSS, model_diagram
+
 ROOT = Path(__file__).parent
 RES = ROOT / "results"
 e = html.escape
@@ -115,10 +117,71 @@ def pd_date(iso):
     return d.strftime("%B %Y") if d.day > 25 else f"early {d.strftime('%B %Y')}" if d.day <= 10 else d.strftime("%B %Y")
 
 
+def _short_date(iso):
+    from datetime import date
+    d = date.fromisoformat(iso)
+    return f"{d:%a} {d.day} {d:%b}"
+
+
+def _list(xs):
+    return ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def storm_bert_html(sb):
+    """Storm Bert replay (stormbert.py): forecast, high case and the rain miss."""
+    rows = sb.get("rows", [])
+    if not rows:
+        return ""
+    m = lambda key: _list([f"{r[key]:.2f} m" for r in rows])  # noqa: E731
+    hc = _list([f"{r['correlated']['high_case_m']:.2f} m" for r in rows])
+    hc_lo = _list([f"{r['independent']['high_case_m']:.2f} m" for r in rows])
+    p_prop = _list([f"{r['correlated']['p_above_property'] * 100:.0f}%" for r in rows])
+    days = _list([str(r["days_before"]) for r in rows])
+    first, last = rows[0], rows[-1]
+    over = [r for r in rows if r["forecast_m"] > 1.32]
+    over_txt = ("none passed" if not over else "only the last passed" if over == [last]
+                else f"{len(over)} passed")
+    share = sb.get("share_big_forecasts_with_175pct_rain", 0.05)
+    measures = [
+        ("Forecast peak", lambda r: f'{r["forecast_m"]:.2f} m'),
+        ("High case (1 in 10)", lambda r: f'{r["correlated"]["high_case_m"]:.2f} m'),
+        ("Chance above 1.32 m", lambda r: f'{r["correlated"]["p_above_property"] * 100:.0f}%'),
+        ("Rain forecast to the 24th", lambda r: f'{r["rain_forecast_to_peak_mm"]:.0f} mm'),
+        ("Rain that fell", lambda r: f'{r["rain_fell_to_peak_mm"]:.0f} mm'),
+        ("Model run with the rain that fell", lambda r: f'{r["with_actual_rain_m"]:.2f} m'),
+    ]
+    head = "".join(f'<th scope="col">{r["days_before"]} day{"s" if r["days_before"] > 1 else ""} before'
+                   f'<br><span class="muted">{_short_date(r["issued"])}</span></th>' for r in rows)
+    tbl = "".join(f'<tr><th scope="row">{name}</th>' + "".join(f'<td class="num">{fn(r)}</td>' for r in rows)
+                  + "</tr>" for name, fn in measures)
+    return f"""<p>The record {sb.get("observed_m", 1.67):.2f} m daily peak came on 24 November 2024. Forecasts issued
+{days} days before gave peaks of {m("forecast_m")}. All three were well above the 1.02 m alert level, but {over_txt}
+the 1.32 m property level.</p>
+<p><strong>The high case</strong>, the level only 1 in 10 futures go above, would have been about {hc}. The chance of
+passing 1.32 m would have been about {p_prop}. So the forecast page would have shown a real chance of property
+flooding five days ahead, but even its high case stayed below the record.</p>
+<p><strong>The shortfall was almost all in the rain forecast.</strong> For the five days to the 24th, ECMWF forecast
+about {first["rain_forecast_to_peak_mm"]:.0f} mm and {first["rain_fell_to_peak_mm"]:.0f} mm fell. Even the day before,
+it forecast {last["rain_forecast_to_peak_mm"]:.0f} mm for the 24th, and {last["rain_fell_to_peak_mm"]:.0f} mm fell.
+Run with the rain that actually fell, the model gives {m("with_actual_rain_m")}, close to what happened. When ECMWF has
+forecast a wet week of this size, this much more rain than forecast has fallen about 1 time in
+{1 / share:.0f}.</p>
+<div class="tablewrap"><table class="plain bert">
+<caption class="sr-only">Storm Bert: forecasts for 24 November 2024, by when they were issued</caption>
+<thead><tr><td></td>{head}</tr></thead>
+<tbody>{tbl}</tbody></table></div>
+<p class="muted small">The ensemble rain forecasts from 2024 are no longer available, so the high case is rebuilt. The
+forecast rain is scaled up and down by how far out ECMWF's forecasts of a similar size have been since 2024. The
+model's own error is then added, as in the live forecast. If each day's rain error is instead treated as unrelated to
+the next day's, the high case comes out lower: {hc_lo}. Rain is counted to the end of the 24th. From
+stormbert.py.</p>"""
+
+
 def about_html(css, nav, footer, n_rain=82):
     cat = _j("catchment.json")
     an = _j("analysis.json")
     rc = _j("realcheck_scores.json")
+    sb = _j("storm_bert.json", {}) or {}
     nb = _j("neighbours_check.json")
     par = _j("params.json")
     op = par.get("operational", {}).get("params", par.get("operational", {}))
@@ -145,6 +208,11 @@ def about_html(css, nav, footer, n_rain=82):
     ratio = lambda s, k: nb.get(s, {}).get("ratio_high_vs_low", {}).get(k, float("nan"))  # noqa: E731
     bl_q, lc_q = band_row("blewbury", "quickflow_pct_of_rain"), band_row("letcombe", "quickflow_pct_of_rain")
     st_rise = [f'{st[b]["cm_per_10mm"]:.1f}' for b in st] if st else ["4.7", "5.1", "9.7"]
+    bert_html = storm_bert_html(sb)
+
+    def bert_hc(i):
+        rows = sb.get("rows", [])
+        return f'{rows[i]["correlated"]["high_case_m"]:.2f} m' if rows else "1.56 m"
 
     return f"""<!doctype html>
 <html lang="en-GB">
@@ -153,7 +221,7 @@ def about_html(css, nav, footer, n_rain=82):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How the Ginge Brook forecast works</title>
 <meta name="description" content="How the unofficial Ginge Brook flood forecast for Steventon works: the catchment, the chalk groundwater, the model and how accurate it is.">
-<style>{css}</style>
+<style>{css}{DIAGRAM_CSS}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -185,9 +253,16 @@ records. In the years it was not tuned on, it explains about 86% of the ups and 
 are each run through the model. The spread of the answers gives the ranges and chances on the forecast page.</li>
 <li><strong>How good it is.</strong> The forecast was tested with the real weather forecasts issued in 2024–2026. Its
 predicted daily peak was typically within about {real[0] if real else 3.5:.0f} cm the next day, and about
-{real[-1] if real else 7.7:.0f} cm a week ahead. It under-estimates the biggest floods. The day before Storm Bert's
-record 1.67 m in November 2024, it forecast 1.46 m.</li>
+{real[-1] if real else 7.7:.0f} cm a week ahead. Its biggest misses come when the rain forecast is wrong. The day
+before Storm Bert's record 1.67 m in November 2024, the weather forecast had only about half the rain that fell, so it
+forecast 1.46 m, with a high case of {bert_hc(-1)}. (<a href="#accuracy">More on Storm Bert</a>.)</li>
 </ul>
+<figure class="dgfig">
+<figcaption>How rain becomes the brook level</figcaption>
+{model_diagram(op)}
+<p class="muted small">Solid arrows carry water. Dashed arrows change the level without carrying water. The tanks are
+not real places: they are running totals the model keeps of how much water is held in the soil and the chalk.</p>
+</figure>
 <p class="muted small">Open any section below for the detail.</p>
 </section>
 
@@ -318,7 +393,7 @@ published rating, so the model learns its own level–flow curve from the record
 <summary><h2>The model</h2></summary>
 <p>GR6J comes from a family of rainfall–runoff models developed by INRAE, the French national research institute for
 agriculture, food and the environment. Flood forecasters and researchers use them worldwide. It treats the catchment
-as a few connected tanks:</p>
+as a few connected tanks (the diagram at the top of the page shows how they connect):</p>
 <ol>
 <li><strong>Soil tank</strong> (about {op.get("X1", 130):.0f} mm). Rain fills it and evaporation empties it. The fuller
 it is, the more of each millimetre of rain passes on.</li>
@@ -391,9 +466,8 @@ above 1.02 m that were forecast above 1.02 m. “False alarms” is the share of
 happen. Based on {rc.get("n_origins", 982)} forecast days including {rc.get("alert_days_in_period", 100)} days above
 1.02 m.</p>
 </details>
-<p><strong>Storm Bert, November 2024.</strong> The record 1.67 m came on 24 November. Forecasts issued on the 19th, 21st
-and 23rd gave peaks of 1.25 m, 1.31 m and 1.46 m. Each correctly warned of property-level flooding, but each was too
-low. The model does least well at the very top, where there are only a handful of past floods to learn from.</p>
+<h3>Storm Bert, November 2024</h3>
+{bert_html}
 </details>
 
 <details class="card prose" id="limits">

@@ -336,7 +336,7 @@ footer{color:var(--ink2);font-size:.85rem;margin-top:24px}
  .cards td[data-label=Outlook]::before{content:none}
  .plain th,.plain td{padding:6px 6px}
  table.plain td.num{white-space:normal}
- table.monthly td.num{white-space:nowrap}
+ table.monthly td.num,table.bert td.num{white-space:nowrap}table.bert th[scope=row]{min-width:0}
  table.monthly td.barcell{min-width:70px;width:auto}
  table.plain thead th{font-size:.78rem}
 }

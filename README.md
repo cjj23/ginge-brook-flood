@@ -66,8 +66,12 @@ on the full record. Forecasts are nudged to the observed level each day (error c
 Read it as: days 1–5 are genuinely useful; by days 6–10 the forecast is worth about as much
 as the weather forecast; days 10–14 are mostly the groundwater trend plus climate odds.
 Storm Bert with real ECMWF rain: issued 5 days out → 1.25 m peak, 3 days → 1.31 m,
-1 day → 1.46 m (actual 1.67 m): low on the extreme, but a clear warning days ahead
-(`realcheck_storm_bert.png`).
+1 day → 1.46 m (actual 1.67 m) (`realcheck_storm_bert.png`). The 1-in-10 high case, rebuilt
+from ECMWF's track record because the 2024 ensembles aren't archived, would have been
+1.44 / 1.48 / 1.56 m, with a 24% / 28% / 73% chance of passing 1.32 m (`stormbert.py`).
+The miss was the rain: ECMWF forecast ~34 mm for the five days to the 24th and 60 mm fell
+(that big a miss happens ~1 in 20 for forecasts of this size). With the rain that fell, the
+model gives 1.66–1.76 m.
 
 **Known limitations.** The model reads high in drought low flows (correction handles it but
 fades over 2 weeks); the stage–flow relationship has drifted (recent years ~5–8 cm higher at
@@ -86,6 +90,7 @@ under-predicted by ~0.1–0.2 m.
 ./venv/bin/python calibrate.py       # ~10 min: fits GR4J/GR6J variants -> results/params.json
 ./venv/bin/python hindcast.py        # replays 2019-26 as forecasts -> results/hindcast_*.png
 ./venv/bin/python realcheck.py       # same, with the ECMWF forecasts actually issued (2024-)
+./venv/bin/python stormbert.py       # Storm Bert high case, rebuilt rain spread -> results/storm_bert.json
 ./venv/bin/python forecast.py        # live 14-day forecast -> results/forecast.png / .csv
 ```
 
@@ -125,7 +130,7 @@ so forecasts can be scored against what happened. Because the workflow commits, 
 - `common.py` – loading, cleaning (masks the Jul–Aug 2025 gauge work), thresholds
 - `hydromodel.py` – GR4J / GR6J in numba + stage rating + storm-peak term
 - `forecast.py` – live 14-day ensemble forecast
-- `build_site.py`, `about.py` – the website (static HTML, inline SVG charts, no external requests)
+- `build_site.py`, `about.py`, `diagram.py` – the website (static HTML, inline SVG charts and model diagram, no external requests)
 - `assets/` – catchment map SVG and relief image used by the site
-- `results/` – charts, `params.json`, `hindcast_scores.json`, `realcheck_scores.json`, `neighbours_check.json`
+- `results/` – charts, `params.json`, `hindcast_scores.json`, `realcheck_scores.json`, `storm_bert.json`, `neighbours_check.json`
 - `history/forecasts.csv` – every morning's forecast, written by the workflow
