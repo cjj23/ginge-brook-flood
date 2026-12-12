@@ -161,6 +161,18 @@ def level_svg(f, W=720, past=PAST, cls="wide"):
         d_.append(f'{"L" if pen else "M"}{X(t):.1f},{Y(val):.1f}')
         pen = True
     s.append(f'<path class="obs-line" d="{" ".join(d_)}"/>')
+    # observed daily peaks, like-for-like with the forecast dots, and a join to today's forecast
+    peaks = []
+    for i in range(-past, 0):
+        d = today + timedelta(days=i)
+        v = f["level_daily_obs"].get(d, np.nan)
+        if not np.isnan(v):
+            peaks.append((d, X(d + timedelta(hours=12)), float(v)))
+    if peaks and peaks[-1][0] == today - timedelta(days=1):
+        s.append(f'<path class="fc-join" d="M{peaks[-1][1]:.1f},{Y(peaks[-1][2]):.1f} '
+                 f'L{xs[0]:.1f},{Y(days["median"].iloc[0]):.1f}"/>')
+    for _, x, v in peaks:
+        s.append(f'<circle class="obs-dot" cx="{x:.1f}" cy="{Y(v):.1f}" r="4.5"/>')
     s.append(f'<path class="fc-line" d="M{" L".join(f"{x:.1f},{Y(v):.1f}" for x, v in zip(xs, days["median"]))}"/>')
     for x, val in zip(xs, days["median"]):
         s.append(f'<circle class="fc-dot" cx="{x:.1f}" cy="{Y(val):.1f}" r="4.5"/>')
@@ -281,7 +293,7 @@ figcaption{font-weight:600;margin-bottom:2px}
 .legend li{display:flex;align-items:center;gap:6px}
 .k{display:inline-block;flex:none}
 .k-line{width:18px;height:0;border-top:2px solid}.k-dash{width:18px;height:0;border-top:1.5px dashed var(--ink2)}
-.k-box{width:12px;height:12px;border-radius:3px}
+.k-box{width:12px;height:12px;border-radius:3px}.k-dot{width:10px;height:10px;border-radius:50%}
 .k-fc{border-color:var(--fc);background:var(--fc)}.k-obs{border-color:var(--obs);background:var(--obs)}
 .k-band{background:color-mix(in srgb,var(--fc) 22%,transparent)}.k-wet{background:color-mix(in srgb,var(--fc) 28%,transparent)}
 .k-line.k-fc,.k-line.k-obs{background:none}
@@ -297,6 +309,8 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 .obs-line{fill:none;stroke:var(--obs);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .fc-line{fill:none;stroke:var(--fc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .fc-dot{fill:var(--fc);stroke:var(--surface);stroke-width:2}
+.obs-dot{fill:var(--obs);stroke:var(--surface);stroke-width:2}
+.fc-join{fill:none;stroke:var(--fc);stroke-width:2;stroke-dasharray:3 4;stroke-linecap:round}
 .value-label{fill:var(--ink);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:4px}
 .obs-bar{fill:var(--obs)}.fc-bar{fill:var(--fc)}.fc-bar-wet{fill:var(--fc);fill-opacity:.28}
 .hit{fill:transparent;cursor:default}.hit.on{fill:var(--ink);fill-opacity:.05}
@@ -318,7 +332,7 @@ th[scope=row]{white-space:nowrap}
 td .chip{min-width:9.5em;align-items:flex-start}
 .small{font-size:.88rem}
 footer{color:var(--ink2);font-size:.85rem;margin-top:24px}
-@media (forced-colors:active){.obs-line,.fc-line{stroke:CanvasText}.band,.fc-bar-wet{fill:GrayText}
+@media (forced-colors:active){.obs-line,.fc-line,.fc-join{stroke:CanvasText}.obs-dot{fill:CanvasText}.band,.fc-bar-wet{fill:GrayText}
 .obs-bar,.fc-bar,.fc-dot{fill:CanvasText}.chip-icon{forced-color-adjust:none}}
 .chart.narrow{display:none}
 .narrow .tick,.narrow .zone-label,.narrow .ref-label,.narrow .end-label{font-size:14px}.narrow .value-label{font-size:15px}
@@ -567,7 +581,8 @@ above 1.32 m: <strong>{pct(p_prop)}</strong>.</p>
 <figure>
 <figcaption id="lvl-title">Brook level (metres)</figcaption>
 <ul class="legend">
-<li><span class="k k-line k-obs"></span>Observed</li>
+<li><span class="k k-line k-obs"></span>Observed, hour by hour</li>
+<li><span class="k k-dot k-obs"></span>Observed daily peak</li>
 <li><span class="k k-line k-fc"></span>Forecast daily peak</li>
 <li><span class="k k-box k-band"></span>Likely range (darker 50%, lighter 80%)</li>
 <li><span class="k k-dash"></span>Flood levels</li>
@@ -575,6 +590,8 @@ above 1.32 m: <strong>{pct(p_prop)}</strong>.</p>
 <p class="sr-desc" hidden>{e(lvl_desc)}</p>
 {level_svg(f)}
 {level_svg(f, 400, 1, "narrow")}
+<p class="muted small">The dots are each day's highest level, so the forecast for today sits above the hourly line:
+it is the highest the brook is expected to reach at any time today.</p>
 </figure>
 
 <figure>
