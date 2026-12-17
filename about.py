@@ -425,7 +425,11 @@ different conditions, so together they show how sure or unsure the weather model
 <li>Run the model forward with each one. Each run is repeated 25 times with a random error added, sized from how
 far the model was out in past years. That gives {n_rain * 25:,} possible futures.</li>
 <li>Correct for the model's recent error. If it has been reading 10 cm high over the last three days, the forecast is
-lowered by most of that. The correction fades over the following days.</li>
+lowered by most of that. How much depends on the level. When the brook is below 0.6 m it is fed by the chalk alone,
+and an error lasts for weeks: about 9 cm of the 10 is still taken off a week ahead. At higher levels the error is
+more often from one storm and clears as the storm water drains: about 8 cm is taken off a week ahead, 7 cm at two
+weeks. The forecast also uses today's highest reading so far. Today's peak can't be lower than that, and it nudges
+tomorrow's forecast a little too.</li>
 <li>Summarise. The middle estimate is the median of all the futures, the likely range is the middle half, and the
 high case is the level only 1 in 10 futures go above. The chances are the share of futures above each level.</li>
 </ol>
@@ -455,6 +459,9 @@ Assuming the level stays the same does worse throughout. Values are in the table
 </figure>
 <p>The gap between the blue and green lines is the cost of not knowing the rain in advance. The gap between blue and
 grey is what the model adds over simply assuming no change.</p>
+<p>Day 1 here is “today” on the forecast page: the day after the last full day of readings. This check leaves out
+today's readings so far, which the live forecast uses. With them, the typical error for today on 2019–2026 drops from
+about 3.3 cm to about 2.5 cm on the early-morning run and about 1.5 cm on the late-afternoon run.</p>
 <details class="inner"><summary>Show the numbers</summary>
 <div class="tablewrap"><table class="plain">
 <caption class="sr-only">Forecast error and flood-alert detection by days ahead</caption>

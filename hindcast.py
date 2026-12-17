@@ -9,8 +9,9 @@ assumptions and score them against what actually happened:
   dry       - no rain at all
   persist   - no model: tomorrow = today
 
-Every model forecast is corrected with the model's error over the last 3 days, decaying
-with lead time (k_L fitted on the calibration years). This "data assimilation" is what
+Every model forecast is corrected with the model's error over the last 3 days, with gains by
+lead time fitted on the calibration years, separately for low and higher flow (see
+error_correction). This "data assimilation" is what
 lets a forecast start from what the brook is actually doing today.
 """
 import json
@@ -42,17 +43,72 @@ def load():
     return D, P, E, obs, params, pj["best"]
 
 
-def error_gains(sim, obs, idx):
-    """k_L = regression of future error on current (3-day mean) error, calibration years only."""
+LOW_FLOW_M = 0.6   # below this the brook runs on chalk water alone, and a model error lasts for weeks
+
+
+def error_features(sim, obs, idx):
+    """The model's recent error at each day: its mean over the last 3 days, as one column.
+
+    Yesterday's error, and 7- and 30-day means, were tried as well (2026-12): they helped in
+    2019-23 but hurt in 2024-26, when low-flow errors changed faster. A gauge gap of up to
+    3 days is bridged with the last known value."""
     err = pd.Series(obs - sim, idx)
-    e3 = err.rolling(3, min_periods=2).mean()
-    cal = idx <= CAL1
-    k = []
+    return err.rolling(3, min_periods=2).mean().ffill(limit=3).to_numpy()[:, None]
+
+
+def low_flow(obs, idx):
+    return pd.Series(obs, idx).ffill(limit=3).to_numpy() < LOW_FLOW_M
+
+
+def today_so_far(level_hourly, idx, sim, hour):
+    """For each origin day t: day t+1's highest reading up to `hour` (UTC) minus the model's value for
+    day t+1. This is what the live forecast knows about today when it runs at that hour."""
+    lv = level_hourly.copy()
+    if lv.index.tz is not None:
+        lv.index = lv.index.tz_localize(None)
+    part = lv[lv.index.hour <= hour]
+    sofar = part.groupby(part.index.normalize()).max().reindex(idx).to_numpy()
+    out = np.full(len(idx), np.nan)
+    out[:-1] = sofar[1:] - sim[1:]
+    return out
+
+
+def error_correction(sim, obs, idx, now_err=None, fit=None):
+    """Fit what to add to the model's forecast to allow for its recent error.
+
+    The model's error L days ahead (L = 1..LEAD, 1 = the day after the origin) is regressed on
+    error_features at the origin, plus now_err (see today_so_far) when given, on the calibration
+    years (or the rows in fit). At low flow an error lasts for weeks, so low-flow origins get gains
+    fitted on low flow alone, which hardly fade. Other origins get gains fitted on all days, as the
+    original correction did: gains fitted on higher flow alone come out lower and, on 2024-26,
+    caught ~3% fewer days above 1.02 m at 5-7 days ahead.
+    Returns
+      C[t, L-1]  correction for origin t, L days ahead (0 where an input is missing),
+      gains      {"low": W, "high": W}, W[L-1] = weights for (3-day error[, now_err]),
+      rmse[L-1]  the error left over in the 2019-26 validation years, with day 1 floored at the
+                 reading so far when now_err is used, as the live forecast does.
+    """
+    err = pd.Series(obs - sim, idx)
+    X = error_features(sim, obs, idx)
+    if now_err is not None:
+        X = np.column_stack([X, now_err])
+    fit = (idx <= CAL1) if fit is None else fit
+    low = low_flow(obs, idx)
+    ok = ~np.isnan(X).any(axis=1)
+    C = np.zeros((len(idx), LEAD))
+    gains = {"low": [], "high": []}
+    rmse = []
     for L in range(1, LEAD + 1):
-        x, y = e3[cal].to_numpy(), err.shift(-L)[cal].to_numpy()
-        m = ~np.isnan(x) & ~np.isnan(y)
-        k.append(float(np.sum(x[m] * y[m]) / np.sum(x[m] ** 2)))
-    return np.array(k), e3.to_numpy()
+        y = err.shift(-L).to_numpy()
+        for name, g, rows in (("low", low, low), ("high", ~low, np.ones(len(idx), bool))):
+            m = fit & rows & ok & ~np.isnan(y)
+            w, *_ = np.linalg.lstsq(X[m], y[m], rcond=None)
+            gains[name].append(w)
+            C[g & ok, L - 1] = X[g & ok] @ w
+        c = C[:, L - 1] if (L > 1 or now_err is None) else np.maximum(C[:, 0], now_err)
+        m = (idx >= VAL0) & ok & ~np.isnan(y)
+        rmse.append(float(np.sqrt(np.mean((y[m] - c[m]) ** 2))))
+    return C, {k: np.array(v) for k, v in gains.items()}, np.array(rmse)
 
 
 def forecast_from(t, rain_future, P, E, params):
@@ -67,7 +123,7 @@ def main():
     D, P, E, obs, params, best = load()
     idx = D.index
     sim, *_ = hm.run(params, P, E)
-    k, e3 = error_gains(sim, obs, idx)
+    C, _, _ = error_correction(sim, obs, idx)
 
     doy = idx.dayofyear.to_numpy()
     years = idx.year.to_numpy()
@@ -81,10 +137,9 @@ def main():
     for y in np.unique(years):
         start_by_year[y] = {d: i for i, d in zip(np.where(years == y)[0], doy[years == y])}
 
-    corr = np.nan_to_num(e3)
     for n, t in enumerate(origins):
         truth[n] = obs[t + 1: t + LEAD + 1]
-        c = corr[t] * k
+        c = C[t]
         fp = forecast_from(t, P[t + 1: t + LEAD + 1], P, E, params)
         rec["perfect_noDA"][n] = fp
         rec["perfect"][n] = fp + c
@@ -119,7 +174,8 @@ def main():
             far.append(float(fa / max(h_ + fa, 1)))
         scores[s] = {"rmse_m": [round(x, 3) for x in rm], "alert_hit_rate": [round(x, 2) for x in hit],
                      "alert_false_alarm_ratio": [round(x, 2) for x in far]}
-    out = {"model": best, "error_gain_k": [round(float(x), 3) for x in k], "n_origins": len(origins),
+    out = {"model": best, "correction": "3-day error, low/high-flow gains",
+           "n_origins": len(origins),
            "scores": scores}
     (RES / "hindcast_scores.json").write_text(json.dumps(out, indent=1))
 
@@ -160,7 +216,6 @@ def main():
     fig.tight_layout(); fig.savefig(RES / "hindcast_examples.png", dpi=100)
     print(json.dumps({s: {kk: v[:3] + ["..."] + v[6:7] + ["..."] + v[-1:] for kk, v in d.items()}
                       for s, d in scores.items()}, indent=1))
-    print("k", out["error_gain_k"])
 
 
 if __name__ == "__main__":

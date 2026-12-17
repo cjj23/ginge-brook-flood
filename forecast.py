@@ -5,7 +5,8 @@
 
 1. top up the EA level + rain archives to now
 2. run the operational GR6J model through yesterday (last complete day)
-3. correct it to what the brook is actually doing (3-day error, decaying with lead)
+3. correct it to what the brook is actually doing: the model's error over the last 3 days and
+   today's readings so far, with gains fitted on 2006-18 for low and higher flow (hindcast.py)
 4. drive it forward with 82 rainfall scenarios: ECMWF ENS (51) + NOAA GEFS (31), via Open-Meteo
 5. add the model's own error (from the 2019-26 replay) so the spread is honest
 Outputs: results/forecast.png, results/forecast.csv
@@ -26,7 +27,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 import hydromodel as hm  # noqa: E402
 from common import RECORD, THRESH_ALERT, THRESH_PROPERTY, load_daily, load_hourly  # noqa: E402
-from hindcast import LEAD, error_gains  # noqa: E402
+from hindcast import LEAD, error_correction, error_features, low_flow, today_so_far  # noqa: E402
 
 ROOT = Path(__file__).parent
 RES = ROOT / "results"
@@ -73,26 +74,34 @@ def make_forecast(update=True):
     obs = D["lmax"].to_numpy(float)
 
     sim, *_ = hm.run(params, P, E)
-    k, e3 = error_gains(sim, obs, D.index)
-    corr = 0.0 if np.isnan(e3[-1]) else float(e3[-1])
-    model_rmse = np.array(json.loads((RES / "hindcast_scores.json").read_text())["scores"]["perfect"]["rmse_m"])
+    # today's highest reading so far, and the hour it runs to
+    lvl = H["level"]
+    latest_t = lvl.last_valid_index()
+    today_obs = lvl[today:]
+    today_max = float(today_obs.max()) if today_obs.notna().any() else np.nan
+    use_now = not np.isnan(today_max)
+    now_hist = today_so_far(lvl, D.index, sim, latest_t.hour) if use_now else None
+    _, gains, model_rmse = error_correction(sim, obs, D.index, now_err=now_hist)
+    W = gains["low" if low_flow(obs, D.index)[-1] else "high"]
+    x0 = error_features(sim, obs, D.index)[-1]
 
     fdays = pd.date_range(today, periods=LEAD, freq="D")
     E_f = det["et0_fao_evapotranspiration"].reindex(fdays).fillna(D["et0"][-30:].mean()).to_numpy()
     members = [c for c in ens.columns if c.startswith("precipitation_sum")]
     R = ens.reindex(fdays)[members]
     R = R.loc[:, R.notna().sum() >= LEAD - 1].fillna(0.0)     # ECMWF ends at day 15
-    runs = []
+    runs, corrs = [], []
     for c in R.columns:
         h, *_ = hm.run(params, np.concatenate([P, R[c].to_numpy()]), np.concatenate([E, E_f]))
-        runs.append(h[-LEAD:] + corr * k)
-    runs = np.array(runs)
+        x = np.append(x0, today_max - h[-LEAD]) if use_now else x0
+        corr = np.zeros(LEAD) if np.isnan(x).any() else W @ x
+        runs.append(h[-LEAD:] + corr)
+        corrs.append(corr)
+    runs, corrs = np.array(runs), np.array(corrs)
     # weather spread x model error: 25 error draws per rain scenario
     draws = (runs[:, None, :] + RNG.normal(0, 1, (runs.shape[0], 25, LEAD)) * model_rmse).reshape(-1, LEAD)
     # today's peak can't be lower than what the gauge has already shown today
-    today_obs = H["level"][today:]
-    today_max = float(today_obs.max()) if today_obs.notna().any() else np.nan
-    if not np.isnan(today_max):
+    if use_now:
         draws[:, 0] = np.maximum(draws[:, 0], today_max)
 
     q = np.percentile(draws, [10, 25, 50, 75, 90], axis=0)
@@ -103,12 +112,11 @@ def make_forecast(update=True):
         "rain_p10_mm": R.quantile(0.1, axis=1).to_numpy(),
         "rain_median_mm": R.median(axis=1).to_numpy(), "rain_p90_mm": R.quantile(0.9, axis=1).to_numpy(),
     })
-    lvl = H["level"]
-    latest_t = lvl.last_valid_index()
     return {
         "issued_utc": pd.Timestamp.now(tz="UTC"), "today": today, "origin": origin,
         "latest_time_utc": latest_t, "latest_level": float(lvl[latest_t]), "today_max": today_max,
-        "correction_m": corr, "days": days, "n_rain_scenarios": int(R.shape[1]),
+        "correction_m": float(np.median(corrs[:, 0])), "correction_by_day_m": np.median(corrs, axis=0),
+        "days": days, "n_rain_scenarios": int(R.shape[1]),
         "hourly": lvl[today - timedelta(days=30):],
         "rain_daily_obs": H["rain"].resample("1D").sum(min_count=20)[today - timedelta(days=30):origin],
         "level_daily_obs": lvl.resample("1D").max()[today - timedelta(days=30):origin],

@@ -52,14 +52,20 @@ level record, and the chalk groundwater state is what sets how vulnerable Steven
 groundwater recessions) + a fitted stage rating + a storm-peak term scaled by the slow-store level,
 calibrated 2007–2018 with extra weight on high levels. On unseen 2019–2026, from rain alone:
 NSE 0.86, RMSE 6.5 cm. GR4J (no slow store) scored NSE 0.80. The operational model is refitted
-on the full record. Forecasts are nudged to the observed level each day (error correction).
+on the full record. Each forecast is corrected by the model's error over the last 3 days, with
+gains by lead time fitted on 2006–18 separately for low flow (< 0.6 m: ~90% of the error is
+still removed a week ahead, because chalk-fed errors last for weeks); other days keep gains
+fitted on all flows (~80% a week ahead), since gains fitted on high flow alone caught fewer
+alert days. The live forecast also uses today's highest reading so far: today's peak is floored
+at it, and it nudges tomorrow's correction (`hindcast.error_correction`). That cuts today's
+RMSE (2019–26) from 3.3 cm to 2.5 cm on the 05:20 UTC run, 2.2 at 11:20, 1.5 at 17:20.
 
 **How good are the forecasts?**
 
 | days ahead | 1 | 3 | 5 | 7 | 14 |
 |---|---|---|---|---|---|
 | RMSE, real ECMWF forecast rain (2024–26) | 3.5 cm | 5.1 | 5.9 | 7.7 | – |
-| RMSE, perfect rain (2019–26) | 3.3 cm | 3.7 | 4.0 | 4.2 | 4.8 |
+| RMSE, perfect rain (2019–26) | 3.3 cm | 3.7 | 3.9 | 4.2 | 4.8 |
 | RMSE, climate rain only / ESP | 5.1 cm | 6.8 | 7.4 | 8.0 | 9.2 |
 | RMSE, persistence ("same as today") | 5.2 cm | 7.1 | 7.8 | 8.4 | 10.2 |
 
@@ -73,8 +79,9 @@ The miss was the rain: ECMWF forecast ~34 mm for the five days to the 24th and 6
 (that big a miss happens ~1 in 20 for forecasts of this size). With the rain that fell, the
 model gives 1.66–1.76 m.
 
-**Known limitations.** The model reads high in drought low flows (correction handles it but
-fades over 2 weeks); the stage–flow relationship has drifted (recent years ~5–8 cm higher at
+**Known limitations.** The model reads high in drought low flows (~11 cm in autumn 2026); the
+low-flow correction removes most of that, but in a long dry spell the forecast still runs
+~1 cm high a week ahead and ~2 cm at two weeks (it was ~2 and ~3 cm with one set of gains); the stage–flow relationship has drifted (recent years ~5–8 cm higher at
 high levels for the same groundwater, likely channel/weed changes); unexplained sub-daily
 swings (e.g. early Jan 2024) suggest a sluice or blockage nearby; extreme peaks are
 under-predicted by ~0.1–0.2 m.
