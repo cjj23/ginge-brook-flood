@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 import hydromodel as hm  # noqa: E402
 from common import THRESH_ALERT, THRESH_PROPERTY, load_daily  # noqa: E402
+from hindcast import SECOND  # noqa: E402
 
 RES = Path(__file__).parent / "results"
 CAL = ("2007-08-01", "2018-12-31")
@@ -99,7 +100,10 @@ def main():
     obs_all = np.where(idx >= CAL[0], obs, np.nan)
     p_op = fit(model, obs_all, weighted)
     results["operational"] = {"config": best, "params": dict(zip(hm.NAMES, [round(float(x), 4) for x in p_op]))}
-    print("best", best, "operational", results["operational"])
+    # the second version, blended in when the brook is low (hindcast.blend)
+    p_2 = fit(configs[SECOND][0], obs_all, configs[SECOND][1])
+    results["operational_second"] = {"config": SECOND, "params": dict(zip(hm.NAMES, [round(float(x), 4) for x in p_2]))}
+    print("best", best, "operational", results["operational"], results["operational_second"])
     (RES / "params.json").write_text(json.dumps(results, indent=2))
 
     # plot validation period

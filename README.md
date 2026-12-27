@@ -56,18 +56,26 @@ on the full record. Each forecast is corrected by the model's error over the las
 gains by lead time fitted on 2006–18 separately for low flow (< 0.6 m: ~90% of the error is
 still removed a week ahead, because chalk-fed errors last for weeks); other days keep gains
 fitted on all flows (~80% a week ahead), since gains fitted on high flow alone caught fewer
-alert days. The live forecast also uses today's highest reading so far: today's peak is floored
+alert days. The live forecast is a blend of two versions (`hindcast.blend`): the average of the main
+model and `gr6j_weighted` (same model, no storm-peak term) when the forecast is below 0.8 m, fading
+to the main model alone at 1.0 m. Added 2026-12-27 after the 13–26 December forecasts all ran high:
+on 2019–26 the main model overshot by 4–5 cm the next day whenever it foresaw a rise of over 5 cm
+from a low brook (< 0.6 m); the blend cuts that to ~3 cm (2019–23) and ~1 cm (2024–26). The plain
+average was rejected because it lowers flood peaks (Storm Bert by 9 cm, July 2007 by 16 cm); the
+blend leaves alert hits, false alarms and flood peaks unchanged. Also tried and dropped: a term
+damping the forecast rise at low flow (worst on big rises from a low start), and adding ICON rain
+(0–5% better, slightly fewer alert days caught). The live forecast also uses today's highest reading so far: today's peak is floored
 at it, and it nudges tomorrow's correction (`hindcast.error_correction`). That cuts today's
-RMSE (2019–26) from 3.3 cm to 2.5 cm on the 05:20 UTC run, 2.2 at 11:20, 1.5 at 17:20.
+RMSE (2019–26) from 3.0 cm to 2.5 cm on the 05:20 UTC run, 2.1 at 11:20, 1.4 at 17:20.
 
 **How good are the forecasts?**
 
 | days ahead | 1 | 3 | 5 | 7 | 14 |
 |---|---|---|---|---|---|
-| RMSE, real ECMWF forecast rain (2024–26) | 3.5 cm | 5.1 | 5.9 | 7.7 | – |
-| RMSE, perfect rain (2019–26) | 3.3 cm | 3.7 | 3.9 | 4.2 | 4.8 |
-| RMSE, climate rain only / ESP | 5.1 cm | 6.8 | 7.4 | 8.0 | 9.2 |
-| RMSE, persistence ("same as today") | 5.2 cm | 7.1 | 7.8 | 8.4 | 10.2 |
+| RMSE, real ECMWF forecast rain (2024–26) | 3.4 cm | 5.0 | 5.7 | 7.5 | – |
+| RMSE, perfect rain (2019–26) | 3.1 cm | 3.5 | 3.7 | 4.0 | 4.6 |
+| RMSE, climate rain only / ESP | 5.0 cm | 6.7 | 7.3 | 7.9 | 9.2 |
+| RMSE, persistence ("same as today") | 5.2 cm | 7.1 | 7.8 | 8.4 | 10.1 |
 
 Read it as: days 1–5 are genuinely useful; by days 6–10 the forecast is worth about as much
 as the weather forecast; days 10–14 are mostly the groundwater trend plus climate odds.

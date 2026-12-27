@@ -15,20 +15,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from common import THRESH_ALERT, THRESH_PROPERTY  # noqa: E402
-from hindcast import error_correction, forecast_from, load  # noqa: E402
-import hydromodel as hm  # noqa: E402
+from hindcast import SECOND, Forecaster, load, params_pair  # noqa: E402
 
 RES = Path(__file__).parent / "results"
 L = 7
 
 
 def main():
-    D, P, E, obs, params, best = load()
+    D, P, E, obs, best = load()
     idx = D.index
     fc = pd.read_csv(Path(__file__).parent / "data" / "ecmwf_previous_runs_daily.csv", index_col=0, parse_dates=True)
     fc = fc.reindex(idx)
-    sim, *_ = hm.run(params, P, E)
-    C, _, _ = error_correction(sim, obs, idx)
+    model = Forecaster(params_pair("best", SECOND), P, E, obs, idx)
 
     origins = [t for t in range(len(idx) - 14) if not np.isnan(obs[t])
                and fc.iloc[t + 1: t + L + 1][[f"lead{j}" for j in range(1, L + 1)]].notna().to_numpy().diagonal().all()]
@@ -38,9 +36,8 @@ def main():
     truth = np.full((len(origins), L), np.nan)
     for n, t in enumerate(origins):
         rain = np.array([fc.iloc[t + j][f"lead{j}"] for j in range(1, L + 1)])
-        c = C[t, :L]
-        f_real[n] = forecast_from(t, np.pad(rain, (0, 14 - L)), P, E, params)[:L] + c
-        f_perf[n] = forecast_from(t, P[t + 1: t + 15], P, E, params)[:L] + c
+        f_real[n] = model.run(t, rain)
+        f_perf[n] = model.run(t, P[t + 1: t + L + 1])
         f_pers[n] = obs[t]
         truth[n] = obs[t + 1: t + L + 1]
 

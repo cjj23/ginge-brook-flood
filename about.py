@@ -411,6 +411,12 @@ above.</p>
 the variation in daily peak level. Its typical error was about 6.5 cm. Left to run without corrections it reads about
 9 cm too low at high levels, so the forecast corrects it each day against the latest gauge readings. For the live
 forecast it was re-tuned on all the years.</p>
+<p><strong>A second version for low levels.</strong> In December 2026 the forecasts ran too high. Part of that was rain
+that was forecast but didn't fall. The rest was a fault in the model: when rain fell on a low brook, it made the brook
+rise too much. The same fault showed up in earlier years, by about 4 to 5 cm the next day. A second version of the same
+model, without the extra storm rise, does this much less. So when the brook is forecast to stay below 0.8 m, the
+forecast is now the average of the two. The second version's share shrinks between 0.8 m and 1.0 m. Above that, only
+the first version is used, because the second reads too low in big floods.</p>
 </details>
 
 <details class="card prose" id="forecast">
@@ -418,11 +424,12 @@ forecast it was re-tuned on all the years.</p>
 <ol>
 <li>Fetch the latest 15-minute readings from the Steventon gauge and the West Ilsley and Abingdon rain gauges, from the
 Environment Agency.</li>
-<li>Run the model through the recorded rain up to today, so its tanks hold today's amount of water.</li>
+<li>Run both versions of the model through the recorded rain up to today, so their tanks hold today's amount of
+water.</li>
 <li>Fetch {n_rain} rain forecasts for the next 16 days from Open-Meteo. 51 come from ECMWF, the European weather
 centre, and 31 from NOAA, the US weather service. Each is a full run of a weather model started from slightly
 different conditions, so together they show how sure or unsure the weather models are.</li>
-<li>Run the model forward with each one. Each run is repeated 25 times with a random error added, sized from how
+<li>Run both versions forward with each one and combine them, as described under “The model”. Each combined run is repeated 25 times with a random error added, sized from how
 far the model was out in past years. That gives {n_rain * 25:,} possible futures.</li>
 <li>Correct for the model's recent error. If it has been reading 10 cm high over the last three days, the forecast is
 lowered by most of that. How much depends on the level. When the brook is below 0.6 m it is fed by the chalk alone,
@@ -461,7 +468,7 @@ Assuming the level stays the same does worse throughout. Values are in the table
 grey is what the model adds over simply assuming no change.</p>
 <p>Day 1 here is “today” on the forecast page: the day after the last full day of readings. This check leaves out
 today's readings so far, which the live forecast uses. With them, the typical error for today on 2019–2026 drops from
-about 3.3 cm to about 2.5 cm on the early-morning run and about 1.5 cm on the late-afternoon run.</p>
+about 3 cm to about 2.5 cm on the early-morning run and about 1.4 cm on the late-afternoon run.</p>
 <details class="inner"><summary>Show the numbers</summary>
 <div class="tablewrap"><table class="plain">
 <caption class="sr-only">Forecast error and flood-alert detection by days ahead</caption>

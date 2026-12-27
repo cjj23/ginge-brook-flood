@@ -13,6 +13,9 @@ Every model forecast is corrected with the model's error over the last 3 days, w
 lead time fitted on the calibration years, separately for low and higher flow (see
 error_correction). This "data assimilation" is what
 lets a forecast start from what the brook is actually doing today.
+
+Two versions of the model are run and blended (see blend): the main one alone near and above
+the alert level, the average of the two when the brook is forecast to stay low.
 """
 import json
 from pathlib import Path
@@ -39,10 +42,11 @@ def load():
     E = D["et0"].fillna(D["et0"].mean()).to_numpy(float)
     obs = D["lmax"].to_numpy(float)
     pj = json.loads((RES / "params.json").read_text())
-    params = np.array([pj[pj["best"]]["params"][n] for n in hm.NAMES])
-    return D, P, E, obs, params, pj["best"]
+    return D, P, E, obs, pj["best"]
 
 
+SECOND = "gr6j_weighted"         # the second version: same model without the storm-peak term
+BLEND_LO, BLEND_HI = 0.8, 1.0    # equal average below LO, main model alone above HI (m)
 LOW_FLOW_M = 0.6   # below this the brook runs on chalk water alone, and a model error lasts for weeks
 
 
@@ -84,9 +88,7 @@ def error_correction(sim, obs, idx, now_err=None, fit=None):
     caught ~3% fewer days above 1.02 m at 5-7 days ahead.
     Returns
       C[t, L-1]  correction for origin t, L days ahead (0 where an input is missing),
-      gains      {"low": W, "high": W}, W[L-1] = weights for (3-day error[, now_err]),
-      rmse[L-1]  the error left over in the 2019-26 validation years, with day 1 floored at the
-                 reading so far when now_err is used, as the live forecast does.
+      gains      {"low": W, "high": W}, W[L-1] = weights for (3-day error[, now_err]).
     """
     err = pd.Series(obs - sim, idx)
     X = error_features(sim, obs, idx)
@@ -97,7 +99,6 @@ def error_correction(sim, obs, idx, now_err=None, fit=None):
     ok = ~np.isnan(X).any(axis=1)
     C = np.zeros((len(idx), LEAD))
     gains = {"low": [], "high": []}
-    rmse = []
     for L in range(1, LEAD + 1):
         y = err.shift(-L).to_numpy()
         for name, g, rows in (("low", low, low), ("high", ~low, np.ones(len(idx), bool))):
@@ -105,25 +106,80 @@ def error_correction(sim, obs, idx, now_err=None, fit=None):
             w, *_ = np.linalg.lstsq(X[m], y[m], rcond=None)
             gains[name].append(w)
             C[g & ok, L - 1] = X[g & ok] @ w
-        c = C[:, L - 1] if (L > 1 or now_err is None) else np.maximum(C[:, 0], now_err)
-        m = (idx >= VAL0) & ok & ~np.isnan(y)
-        rmse.append(float(np.sqrt(np.mean((y[m] - c[m]) ** 2))))
-    return C, {k: np.array(v) for k, v in gains.items()}, np.array(rmse)
+    return C, {k: np.array(v) for k, v in gains.items()}
 
 
-def forecast_from(t, rain_future, P, E, params):
-    """Run the model to t+LEAD with rain_future replacing days t+1..t+LEAD."""
-    P2 = P[: t + LEAD + 1].copy()
-    P2[t + 1: t + LEAD + 1] = rain_future
-    h, *_ = hm.run(params, P2, E[: t + LEAD + 1])
-    return h[t + 1: t + LEAD + 1]
+def blend(main, second):
+    """Combine the two versions' corrected forecasts.
+
+    The main model overshoots when rain falls on a low brook (by 4-5 cm the next day on
+    2019-26, whenever it foresaw a rise over 5 cm); the second version hardly does, and their
+    average beats either. But the second version is lower at flood peaks (Storm Bert 9 cm,
+    July 2007 16 cm for the average), so its share fades out between BLEND_LO and BLEND_HI and
+    forecasts at alert level are the main model's alone."""
+    w = 0.5 * np.clip((BLEND_HI - main) / (BLEND_HI - BLEND_LO), 0, 1)
+    return main + w * (second - main)
+
+
+class Forecaster:
+    """Both model versions, each with its own error correction, blended into one forecast.
+
+    level_hourly and hour (UTC) switch on the live forecast's extra input, today's reading so far."""
+
+    def __init__(self, params_pair, P, E, obs, idx, level_hourly=None, hour=None):
+        self.pair, self.P, self.E = params_pair, P, E
+        self.use_now = level_hourly is not None
+        self.group = np.where(low_flow(obs, idx), "low", "high")
+        self.models = []
+        floor = None
+        fitted = []
+        for params in params_pair:
+            sim, *_ = hm.run(params, P, E)
+            now = today_so_far(level_hourly, idx, sim, hour) if self.use_now else None
+            C, gains = error_correction(sim, obs, idx, now_err=now)
+            self.models.append((params, error_features(sim, obs, idx)[:, 0], C, gains))
+            H = np.column_stack([pd.Series(sim, idx).shift(-L) for L in range(1, LEAD + 1)])
+            seen = ~np.isnan(error_features(sim, obs, idx)[:, 0])
+            if self.use_now:
+                floor = H[:, 0] + now
+                seen &= ~np.isnan(now)
+            fitted.append(H + C)
+        F = blend(*fitted)
+        if self.use_now:
+            F[:, 0] = np.maximum(F[:, 0], floor)
+        O = np.column_stack([pd.Series(obs, idx).shift(-L) for L in range(1, LEAD + 1)])
+        m = (idx >= VAL0) & seen
+        # error left over in the 2019-26 validation years, by days ahead, given the rain that fell
+        self.rmse = np.sqrt(np.nanmean((F[m] - O[m]) ** 2, axis=0))
+
+    def run(self, t, rain, E_future=None, today_max=np.nan, corrected=True):
+        """Daily peaks for the len(rain) days after day t. today_max: today's highest reading so far
+        (day t+1), needed when use_now is on."""
+        n = len(rain)
+        E_f = self.E[t + 1: t + 1 + n] if E_future is None else E_future
+        q, e = np.concatenate([self.P[: t + 1], rain]), np.concatenate([self.E[: t + 1], E_f])
+        out = []
+        for params, e3, C, gains in self.models:
+            h = hm.run(params, q, e)[0][-n:]
+            if corrected and self.use_now:
+                x = np.array([e3[t], today_max - h[0]])
+                h = h + (0 if np.isnan(x).any() else gains[self.group[t]][:n] @ x)
+            elif corrected:
+                h = h + C[t, :n]
+            out.append(h)
+        return blend(*out)
+
+
+def params_pair(main, second):
+    pj = json.loads((RES / "params.json").read_text())
+    main = pj["best"] if main == "best" else main
+    return [np.array([pj[k]["params"][n] for n in hm.NAMES]) for k in (main, second)]
 
 
 def main():
-    D, P, E, obs, params, best = load()
+    D, P, E, obs, best = load()
     idx = D.index
-    sim, *_ = hm.run(params, P, E)
-    C, _, _ = error_correction(sim, obs, idx)
+    fc = Forecaster(params_pair("best", SECOND), P, E, obs, idx)
 
     doy = idx.dayofyear.to_numpy()
     years = idx.year.to_numpy()
@@ -139,11 +195,10 @@ def main():
 
     for n, t in enumerate(origins):
         truth[n] = obs[t + 1: t + LEAD + 1]
-        c = C[t]
-        fp = forecast_from(t, P[t + 1: t + LEAD + 1], P, E, params)
-        rec["perfect_noDA"][n] = fp
-        rec["perfect"][n] = fp + c
-        rec["dry"][n] = forecast_from(t, np.zeros(LEAD), P, E, params) + c
+        actual = P[t + 1: t + LEAD + 1]
+        rec["perfect_noDA"][n] = fc.run(t, actual, corrected=False)
+        rec["perfect"][n] = fc.run(t, actual)
+        rec["dry"][n] = fc.run(t, np.zeros(LEAD))
         rec["persist"][n] = obs[t]
         members = []
         for y, m in start_by_year.items():
@@ -152,7 +207,7 @@ def main():
             i0 = m[doy[t] + 1]
             if i0 + LEAD > len(P):
                 continue
-            members.append(forecast_from(t, P[i0: i0 + LEAD], P, E, params) + c)
+            members.append(fc.run(t, P[i0: i0 + LEAD]))
         members = np.array(members)
         rec["esp"][n] = np.median(members, axis=0)
         esp_p_alert[n] = (members > THRESH_ALERT).mean(axis=0)

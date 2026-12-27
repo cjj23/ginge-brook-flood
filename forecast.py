@@ -4,7 +4,7 @@
   ./venv/bin/python forecast.py --no-update
 
 1. top up the EA level + rain archives to now
-2. run the operational GR6J model through yesterday (last complete day)
+2. run two versions of the GR6J model through yesterday (last complete day)
 3. correct it to what the brook is actually doing: the model's error over the last 3 days and
    today's readings so far, with gains fitted on 2006-18 for low and higher flow (hindcast.py)
 4. drive it forward with 82 rainfall scenarios: ECMWF ENS (51) + NOAA GEFS (31), via Open-Meteo
@@ -25,9 +25,8 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 
-import hydromodel as hm  # noqa: E402
 from common import RECORD, THRESH_ALERT, THRESH_PROPERTY, load_daily, load_hourly  # noqa: E402
-from hindcast import LEAD, error_correction, error_features, low_flow, today_so_far  # noqa: E402
+from hindcast import LEAD, Forecaster, params_pair  # noqa: E402
 
 ROOT = Path(__file__).parent
 RES = ROOT / "results"
@@ -58,8 +57,6 @@ def make_forecast(update=True):
         except Exception as e:  # noqa: BLE001 - forecast from what we have rather than not at all
             print(f"WARNING: data top-up failed, using cached data: {e}")
 
-    pj = json.loads((RES / "params.json").read_text())
-    params = np.array([pj["operational"]["params"][n] for n in hm.NAMES])
     det, ens = open_meteo()
 
     H = load_hourly()
@@ -73,33 +70,25 @@ def make_forecast(update=True):
     E = D["et0"].to_numpy(float)
     obs = D["lmax"].to_numpy(float)
 
-    sim, *_ = hm.run(params, P, E)
     # today's highest reading so far, and the hour it runs to
     lvl = H["level"]
     latest_t = lvl.last_valid_index()
     today_obs = lvl[today:]
     today_max = float(today_obs.max()) if today_obs.notna().any() else np.nan
     use_now = not np.isnan(today_max)
-    now_hist = today_so_far(lvl, D.index, sim, latest_t.hour) if use_now else None
-    _, gains, model_rmse = error_correction(sim, obs, D.index, now_err=now_hist)
-    W = gains["low" if low_flow(obs, D.index)[-1] else "high"]
-    x0 = error_features(sim, obs, D.index)[-1]
+    model = Forecaster(params_pair("operational", "operational_second"), P, E, obs, D.index,
+                       level_hourly=lvl if use_now else None, hour=latest_t.hour)
 
     fdays = pd.date_range(today, periods=LEAD, freq="D")
     E_f = det["et0_fao_evapotranspiration"].reindex(fdays).fillna(D["et0"][-30:].mean()).to_numpy()
     members = [c for c in ens.columns if c.startswith("precipitation_sum")]
     R = ens.reindex(fdays)[members]
     R = R.loc[:, R.notna().sum() >= LEAD - 1].fillna(0.0)     # ECMWF ends at day 15
-    runs, corrs = [], []
-    for c in R.columns:
-        h, *_ = hm.run(params, np.concatenate([P, R[c].to_numpy()]), np.concatenate([E, E_f]))
-        x = np.append(x0, today_max - h[-LEAD]) if use_now else x0
-        corr = np.zeros(LEAD) if np.isnan(x).any() else W @ x
-        runs.append(h[-LEAD:] + corr)
-        corrs.append(corr)
-    runs, corrs = np.array(runs), np.array(corrs)
+    t = len(P) - 1
+    runs = np.array([model.run(t, R[c].to_numpy(), E_f, today_max) for c in R.columns])
+    corrs = runs - np.array([model.run(t, R[c].to_numpy(), E_f, corrected=False) for c in R.columns])
     # weather spread x model error: 25 error draws per rain scenario
-    draws = (runs[:, None, :] + RNG.normal(0, 1, (runs.shape[0], 25, LEAD)) * model_rmse).reshape(-1, LEAD)
+    draws = (runs[:, None, :] + RNG.normal(0, 1, (runs.shape[0], 25, LEAD)) * model.rmse).reshape(-1, LEAD)
     # today's peak can't be lower than what the gauge has already shown today
     if use_now:
         draws[:, 0] = np.maximum(draws[:, 0], today_max)

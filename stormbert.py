@@ -22,9 +22,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import hydromodel as hm
 from common import RECORD, THRESH_ALERT, THRESH_PROPERTY
-from hindcast import error_correction, forecast_from, load
+from hindcast import SECOND, Forecaster, load, params_pair
 
 ROOT = Path(__file__).parent
 RES = ROOT / "results"
@@ -35,11 +34,10 @@ RNG = np.random.default_rng(0)
 
 
 def main():
-    D, P, E, obs, params, best = load()
+    D, P, E, obs, best = load()
     idx = D.index
     fc = pd.read_csv(ROOT / "data" / "ecmwf_previous_runs_daily.csv", index_col=0, parse_dates=True).reindex(idx)
-    sim, *_ = hm.run(params, P, E)
-    C, _, _ = error_correction(sim, obs, idx)
+    model = Forecaster(params_pair("best", SECOND), P, E, obs, idx)
     rmse = np.array(json.loads((RES / "hindcast_scores.json").read_text())["scores"]["perfect"]["rmse_m"])[:L]
 
     def issued(t):
@@ -66,10 +64,9 @@ def main():
     for lead in (5, 3, 1):
         t, j = te - lead, lead - 1
         rain = issued(t)
-        c = C[t, :L]
 
         def run(r):
-            return forecast_from(t, np.pad(r, (0, 14 - L)), P, E, params)[:L] + c
+            return model.run(t, r)
 
         near = sorted(hist, key=lambda h: abs(h[0].sum() - rain.sum()))[:N_ANALOGUES]
         correlated = np.array([run(rain * (o.sum() / r.sum())) for r, o in near])
